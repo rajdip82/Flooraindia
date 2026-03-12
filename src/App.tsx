@@ -27,10 +27,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { cn } from './lib/utils';
-import { GoogleGenAI } from "@google/genai";
-import Markdown from 'react-markdown';
 import confetti from 'canvas-confetti';
-import AdminDashboard from './AdminDashboard';
 
 // --- Types ---
 declare global {
@@ -40,14 +37,6 @@ declare global {
       openSelectKey: () => Promise<void>;
     };
   }
-}
-
-interface Testimonial {
-  name: string;
-  role: string;
-  content: string;
-  rating: number;
-  avatar: string;
 }
 
 interface Bonus {
@@ -125,51 +114,6 @@ const BONUSES: Bonus[] = [
   }
 ];
 
-const TESTIMONIALS: Testimonial[] = [
-  {
-    name: "Rahul Sharma",
-    role: "Verified Indian Creator • Mumbai",
-    content: "This course helped me start my YouTube documentary channel. The AI workflow is a game changer for Indian creators!",
-    rating: 5,
-    avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=150&h=150&auto=format&fit=crop"
-  },
-  {
-    name: "Arjun Mehta",
-    role: "Verified Indian Creator • Ahmedabad",
-    content: "Best ₹99 investment for creators. The 3D character section is incredibly detailed yet simple. Highly recommended!",
-    rating: 5,
-    avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=150&h=150&auto=format&fit=crop"
-  },
-  {
-    name: "Vikram Singh",
-    role: "Verified Indian Creator • Delhi",
-    content: "The growth strategies are practical and up-to-date. My views increased by 40% in just 2 weeks. Real results!",
-    rating: 5,
-    avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?q=80&w=150&h=150&auto=format&fit=crop"
-  },
-  {
-    name: "Prakash Das",
-    role: "Verified Indian Creator • Kolkata",
-    content: "As an educational creator, I found the AI scripting tools extremely useful. It saved me hours of work every week.",
-    rating: 5,
-    avatar: "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?q=80&w=150&h=150&auto=format&fit=crop"
-  },
-  {
-    name: "Amit Verma",
-    role: "Verified Indian Creator • Bangalore",
-    content: "The documentary style editing tips are top-notch. I never thought I could produce such high-quality videos at home.",
-    rating: 5,
-    avatar: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?q=80&w=150&h=150&auto=format&fit=crop"
-  },
-  {
-    name: "Sanjay Reddy",
-    role: "Verified Indian Creator • Hyderabad",
-    content: "The bonuses alone are worth 10x the price. The community support is also very active and helpful.",
-    rating: 5,
-    avatar: "https://images.unsplash.com/photo-1531427186611-ecfd6d936c79?q=80&w=150&h=150&auto=format&fit=crop"
-  }
-];
-
 const FAQS: FAQ[] = [
   {
     question: "Is this beginner friendly?",
@@ -192,144 +136,6 @@ const FAQS: FAQ[] = [
 // --- Components ---
 
 const HeroImage = () => {
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const generateImage = async (isManual = false) => {
-    setIsGenerating(true);
-    setError(null);
-    try {
-      // Check for API key selection if using paid models
-      if (!(await window.aistudio.hasSelectedApiKey())) {
-        if (isManual) {
-          await window.aistudio.openSelectKey();
-        } else {
-          // If not manual and no key, just show placeholder
-          setIsGenerating(false);
-          return;
-        }
-      }
-
-      const apiKey = process.env.API_KEY || process.env.GEMINI_API_KEY;
-      if (!apiKey) {
-        throw new Error("API Key not found. Please select a key.");
-      }
-
-      const ai = new GoogleGenAI({ apiKey });
-      const prompt = `A cinematic, ultra-high-definition hero image for a YouTube growth course. 
-The scene features a sleek, futuristic workspace with a high-end laptop at the center. 
-The laptop screen displays a vibrant YouTube analytics dashboard with a sharply rising green graph and "1,000,000 Subscribers" text. 
-Surrounding the laptop are glowing 3D elements: a golden YouTube Play Button, floating digital particles, and holographic UI elements. 
-The background is a dark, moody studio with purple and blue neon accent lighting. 
-Professional photography style, shallow depth of field, sharp focus on the laptop, bokeh background. 
-Vibrant colors, premium SaaS landing page aesthetic, high contrast, 8k resolution.`;
-
-      const response = await ai.models.generateContent({
-        model: 'gemini-3.1-flash-image-preview',
-        contents: {
-          parts: [{ text: prompt }],
-        },
-        config: {
-          imageConfig: {
-            aspectRatio: "16:9",
-            imageSize: "1K"
-          },
-        },
-      });
-
-      let foundImage = false;
-      if (response.candidates?.[0]?.content?.parts) {
-        for (const part of response.candidates[0].content.parts) {
-          if (part.inlineData) {
-            setImageUrl(`data:image/png;base64,${part.inlineData.data}`);
-            foundImage = true;
-            break;
-          }
-        }
-      }
-
-      if (!foundImage) {
-        setError("No image generated. Please try again.");
-      }
-    } catch (err: any) {
-      console.error("Error generating image:", err);
-      if (err.message?.includes("Requested entity was not found")) {
-        await window.aistudio.openSelectKey();
-      }
-      setError("Failed to generate AI image. Using premium placeholder instead.");
-      // Fallback to a nice placeholder
-      setImageUrl("https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?q=80&w=1920&auto=format&fit=crop");
-    } finally {
-      setIsGenerating(false);
-    }
-  };
-
-  useEffect(() => {
-    // Attempt auto-generation only if we have a key, otherwise wait for manual trigger
-    const checkAndGenerate = async () => {
-      if (await window.aistudio.hasSelectedApiKey()) {
-        generateImage();
-      } else {
-        // Set a default placeholder if no key selected yet
-        setImageUrl("https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?q=80&w=1920&auto=format&fit=crop");
-      }
-    };
-    checkAndGenerate();
-  }, []);
-
-  if (isGenerating) {
-    return (
-      <div className="w-full aspect-video bg-zinc-900 rounded-3xl flex flex-col items-center justify-center border border-white/10 shadow-2xl shadow-purple-500/10">
-        <motion.div 
-          animate={{ rotate: 360 }}
-          transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
-          className="w-12 h-12 border-4 border-purple-500 border-t-transparent rounded-full mb-6"
-        />
-        <p className="text-white font-bold text-lg mb-2">Generating Masterpiece...</p>
-        <p className="text-gray-500 text-sm animate-pulse">AI is crafting your futuristic hero image</p>
-      </div>
-    );
-  }
-
-  if (error && !imageUrl) {
-    return (
-      <div className="w-full aspect-video bg-zinc-900 rounded-3xl flex flex-col items-center justify-center border border-white/10 p-8 text-center">
-        <div className="w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center mb-4">
-          <AlertCircle className="w-8 h-8 text-red-500" />
-        </div>
-        <p className="text-white font-bold mb-2">Generation Failed</p>
-        <p className="text-gray-500 text-sm mb-6">{error}</p>
-        <button 
-          onClick={() => generateImage(true)} 
-          className="px-8 py-3 bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded-xl font-bold hover:scale-105 transition-transform shadow-lg shadow-purple-500/20"
-        >
-          Try Again
-        </button>
-      </div>
-    );
-  }
-
-  if (!imageUrl && !isGenerating) {
-    return (
-      <div className="w-full aspect-video bg-zinc-900 rounded-3xl flex flex-col items-center justify-center border border-white/10 p-8 text-center group relative overflow-hidden">
-        <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?q=80&w=1920&auto=format&fit=crop')] bg-cover bg-center opacity-20 grayscale group-hover:grayscale-0 transition-all duration-700" />
-        <div className="relative z-10">
-          <div className="w-16 h-16 bg-purple-600/20 rounded-full flex items-center justify-center mb-4 mx-auto">
-            <Cpu className="w-8 h-8 text-purple-500" />
-          </div>
-          <p className="text-white font-bold mb-6">AI Hero Image Ready</p>
-          <button 
-            onClick={() => generateImage(true)} 
-            className="px-8 py-3 bg-white text-black rounded-xl font-bold hover:scale-105 transition-transform shadow-lg"
-          >
-            Generate with AI
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <motion.div 
       initial={{ opacity: 0, scale: 0.9 }}
@@ -337,9 +143,9 @@ Vibrant colors, premium SaaS landing page aesthetic, high contrast, 8k resolutio
       className="relative z-10 rounded-3xl overflow-hidden border border-white/10 shadow-2xl shadow-purple-500/20 group"
     >
       <img 
-        src={imageUrl} 
-        alt="Futuristic YouTube Growth" 
-        className="w-full aspect-video object-cover transition-transform duration-700 group-hover:scale-105"
+        src="https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?q=80&w=1920&auto=format&fit=crop" 
+        alt="Creator Mastery" 
+        className="w-full aspect-video object-cover"
         referrerPolicy="no-referrer"
       />
       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-8">
@@ -349,13 +155,6 @@ Vibrant colors, premium SaaS landing page aesthetic, high contrast, 8k resolutio
           </div>
         </div>
       </div>
-      <button 
-        onClick={() => generateImage(true)}
-        className="absolute top-4 right-4 p-2 bg-black/50 backdrop-blur-md rounded-lg text-white/70 hover:text-white transition-colors opacity-0 group-hover:opacity-100 flex items-center gap-2 text-xs font-bold"
-        title="Regenerate Image"
-      >
-        <Zap className="w-4 h-4" /> Regenerate AI Image
-      </button>
     </motion.div>
   );
 };
@@ -420,60 +219,8 @@ const CountdownTimer = () => {
   );
 };
 
-const ChatBot = () => {
+const HelpCenter = () => {
   const [isOpen, setIsOpen] = useState(false);
-  const [messages, setMessages] = useState<{ role: 'user' | 'bot', text: string }[]>([
-    { role: 'bot', text: "Hi! I'm your Creator Mastery assistant. How can I help you today?" }
-  ]);
-  const [input, setInput] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, [messages]);
-
-  const handleSend = async () => {
-    if (!input.trim() || isLoading) return;
-    
-    const userMsg = input;
-    setInput('');
-    setMessages(prev => [...prev, { role: 'user', text: userMsg }]);
-    setIsLoading(true);
-
-    try {
-      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
-      const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
-        contents: userMsg,
-        config: {
-          systemInstruction: "You are a helpful assistant for the 'Creator Mastery' course. The course costs ₹99 and covers YouTube Growth, Documentary Creation, 3D Storytelling, Website Building, and AI Tools. Be professional, encouraging, and concise. If asked about the price, it's ₹99 (limited time offer). If asked about access, it's lifetime access. If you cannot answer a question or the user seems frustrated, suggest they leave a message for the admin team."
-        }
-      });
-      
-      const botText = response.text || "I'm sorry, I couldn't process that.";
-      setMessages(prev => [...prev, { role: 'bot', text: botText }]);
-
-      // If AI suggests support, or user asks for admin
-      if (userMsg.toLowerCase().includes('support') || userMsg.toLowerCase().includes('admin') || userMsg.toLowerCase().includes('contact')) {
-        await fetch('/api/support/message', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: 'Web User',
-            email: 'user@example.com',
-            message: `User asked: ${userMsg}`
-          })
-        });
-      }
-    } catch (error) {
-      setMessages(prev => [...prev, { role: 'bot', text: "Error connecting to AI. Please try again later." }]);
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   return (
     <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[60]">
@@ -483,59 +230,50 @@ const ChatBot = () => {
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            className="mb-4 w-[calc(100vw-32px)] sm:w-[350px] h-[500px] max-h-[70vh] sm:max-h-[500px] bg-zinc-900 border border-white/10 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+            className="mb-4 w-[calc(100vw-32px)] sm:w-[350px] bg-zinc-900 border border-white/10 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
           >
             <div className="p-4 bg-gradient-to-r from-purple-600 to-blue-600 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center">
-                  <Cpu className="w-4 h-4 text-white" />
+                  <ShieldCheck className="w-4 h-4 text-white" />
                 </div>
-                <span className="font-bold text-white">AI Support</span>
+                <span className="font-bold text-white">Help Center</span>
               </div>
               <button onClick={() => setIsOpen(false)} className="text-white/80 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>
             
-            <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin scrollbar-thumb-white/10">
-              {messages.map((msg, idx) => (
-                <div key={idx} className={cn("flex", msg.role === 'user' ? "justify-end" : "justify-start")}>
-                  <div className={cn(
-                    "max-w-[80%] p-3 rounded-2xl text-sm",
-                    msg.role === 'user' ? "bg-purple-600 text-white" : "bg-white/5 text-gray-200 border border-white/10"
-                  )}>
-                    <Markdown>{msg.text}</Markdown>
-                  </div>
+            <div className="p-6 space-y-4">
+              <p className="text-gray-400 text-sm mb-4">Need help? Contact our support team directly:</p>
+              
+              <a 
+                href="mailto:workingraj201@gmail.com"
+                className="flex items-center gap-4 p-4 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 transition-all group"
+              >
+                <div className="w-10 h-10 rounded-lg bg-purple-600/20 flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <Mail className="w-5 h-5 text-purple-400" />
                 </div>
-              ))}
-              {isLoading && (
-                <div className="flex justify-start">
-                  <div className="bg-white/5 p-3 rounded-2xl border border-white/10 flex gap-1">
-                    <div className="w-1.5 h-1.5 bg-gray-500 rounded-full animate-bounce" />
-                    <div className="w-1.5 h-1.5 bg-gray-500 rounded-full animate-bounce [animation-delay:0.2s]" />
-                    <div className="w-1.5 h-1.5 bg-gray-500 rounded-full animate-bounce [animation-delay:0.4s]" />
-                  </div>
+                <div>
+                  <p className="text-xs text-gray-500 uppercase font-bold tracking-wider">Email Support</p>
+                  <p className="text-white font-medium">workingraj201@gmail.com</p>
                 </div>
-              )}
-            </div>
+              </a>
 
-            <div className="p-4 border-t border-white/10 bg-black/20">
-              <div className="relative">
-                <input 
-                  type="text" 
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-                  placeholder="Ask anything..."
-                  className="w-full bg-white/5 border border-white/10 rounded-xl py-2.5 pl-4 pr-12 text-sm focus:outline-none focus:border-purple-500 transition-colors"
-                />
-                <button 
-                  onClick={handleSend}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-purple-500 hover:text-purple-400"
-                >
-                  <Send className="w-5 h-5" />
-                </button>
-              </div>
+              <a 
+                href="https://www.instagram.com/olivs_curv?igsh=eW13NW84Ym5sdms2"
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-4 p-4 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 transition-all group"
+              >
+                <div className="w-10 h-10 rounded-lg bg-pink-600/20 flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <Instagram className="w-5 h-5 text-pink-400" />
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 uppercase font-bold tracking-wider">Instagram Help</p>
+                  <p className="text-white font-medium">@olivs_curv</p>
+                </div>
+              </a>
             </div>
           </motion.div>
         )}
@@ -554,10 +292,6 @@ const ChatBot = () => {
 export default function App() {
   const [activeFaq, setActiveFaq] = useState<number | null>(null);
   const [showPurchaseForm, setShowPurchaseForm] = useState(false);
-  const [showAdminLogin, setShowAdminLogin] = useState(false);
-  const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
-  const [adminEmail, setAdminEmail] = useState('');
-  const [adminPassword, setAdminPassword] = useState('');
   const [formData, setFormData] = useState({ 
     name: '', 
     email: '', 
@@ -571,15 +305,11 @@ export default function App() {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
-  const [isAdminPath, setIsAdminPath] = useState(window.location.pathname === '/admin');
-  const [testimonialIndex, setTestimonialIndex] = useState(0);
   const [settings, setSettings] = useState<any>({});
-  const [testimonials, setTestimonials] = useState<any[]>([]);
   const [faqs, setFaqs] = useState<any[]>([]);
 
   useEffect(() => {
     fetchSettings();
-    fetchTestimonials();
     fetchFaqs();
   }, []);
 
@@ -594,17 +324,6 @@ export default function App() {
     }
   };
 
-  const fetchTestimonials = async () => {
-    try {
-      const res = await fetch('/api/testimonials');
-      if (res.ok) {
-        setTestimonials(await res.json());
-      }
-    } catch (err) {
-      console.error("Failed to fetch testimonials");
-    }
-  };
-
   const fetchFaqs = async () => {
     try {
       const res = await fetch('/api/faqs');
@@ -614,56 +333,6 @@ export default function App() {
     } catch (err) {
       console.error("Failed to fetch faqs");
     }
-  };
-
-  useEffect(() => {
-    if (testimonials.length === 0) return;
-    const interval = setInterval(() => {
-      setTestimonialIndex((prev) => (prev + 1) % testimonials.length);
-    }, 4000);
-    return () => clearInterval(interval);
-  }, [testimonials.length]);
-
-  useEffect(() => {
-    checkAdminAuth();
-    const handlePopState = () => setIsAdminPath(window.location.pathname === '/admin');
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
-
-  const checkAdminAuth = async () => {
-    try {
-      const res = await fetch('/api/admin/me');
-      if (res.ok) {
-        setIsAdminLoggedIn(true);
-      }
-    } catch (err) {
-      console.error("Auth check failed");
-    }
-  };
-
-  const handleAdminLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      const res = await fetch('/api/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: adminEmail, password: adminPassword })
-      });
-      if (res.ok) {
-        setIsAdminLoggedIn(true);
-        setShowAdminLogin(false);
-      } else {
-        alert("Invalid credentials");
-      }
-    } catch (err) {
-      alert("Login failed");
-    }
-  };
-
-  const handleAdminLogout = async () => {
-    await fetch('/api/admin/logout', { method: 'POST' });
-    setIsAdminLoggedIn(false);
   };
 
   const handlePurchaseSubmit = async (e: React.FormEvent) => {
@@ -713,68 +382,10 @@ export default function App() {
     }
   };
 
-  if (isAdminPath) {
-    if (isAdminLoggedIn) {
-      return <AdminDashboard onLogout={handleAdminLogout} />;
-    }
-    return (
-      <div className="min-h-screen bg-black flex items-center justify-center p-6">
-        <motion.div 
-          initial={{ opacity: 0, scale: 0.9, y: 20 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          className="relative w-full max-w-md bg-zinc-900 border border-white/10 rounded-[32px] p-8 shadow-2xl overflow-hidden"
-        >
-          <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-purple-600 to-blue-600" />
-          
-          <div className="flex flex-col items-center mb-8">
-            <div className="w-16 h-16 bg-purple-600/20 rounded-2xl flex items-center justify-center mb-4">
-              <Lock className="text-purple-500 w-8 h-8" />
-            </div>
-            <h3 className="text-2xl font-bold">Admin Login</h3>
-            <p className="text-gray-500 text-sm">Secure access to dashboard</p>
-          </div>
-          
-          <form onSubmit={handleAdminLogin} className="space-y-4">
-            <div className="relative">
-              <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
-              <input 
-                required
-                type="email" 
-                value={adminEmail}
-                onChange={(e) => setAdminEmail(e.target.value)}
-                placeholder="Admin Email"
-                className="w-full bg-white/5 border border-white/10 rounded-xl py-3 pl-12 pr-4 focus:outline-none focus:border-purple-500 transition-colors"
-              />
-            </div>
-            <div className="relative">
-              <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
-              <input 
-                required
-                type="password" 
-                value={adminPassword}
-                onChange={(e) => setAdminPassword(e.target.value)}
-                placeholder="Password"
-                className="w-full bg-white/5 border border-white/10 rounded-xl py-3 pl-12 pr-4 focus:outline-none focus:border-purple-500 transition-colors"
-              />
-            </div>
-            
-            <button 
-              type="submit"
-              className="w-full py-4 bg-white text-black rounded-xl font-black text-lg hover:bg-gray-200 transition-all shadow-xl shadow-white/10 active:scale-95"
-            >
-              Login to Dashboard
-            </button>
-          </form>
-          <p className="text-[10px] text-center text-gray-500 mt-6 uppercase tracking-widest">Default: admin@example.com / admin123</p>
-        </motion.div>
-      </div>
-    );
-  }
-
   return (
     <div className="min-h-screen bg-black text-white selection:bg-purple-500/30 font-sans overflow-x-hidden">
       <Navbar onOpenForm={() => setShowPurchaseForm(true)} />
-      <ChatBot />
+      <HelpCenter />
 
       {/* --- Purchase Form Modal --- */}
       <AnimatePresence>
@@ -1278,7 +889,7 @@ export default function App() {
                 "Full Course Access (Lifetime)",
                 "All 4 Bonuses Included",
                 "Private Community Access",
-                "24/7 AI Support Chatbot",
+                "Help Center Support",
                 "Certificate of Completion"
               ].map((item, idx) => (
                 <div key={idx} className="flex items-center gap-3 justify-center text-gray-300">
@@ -1313,48 +924,7 @@ export default function App() {
         </div>
       </section>
 
-      {/* --- Testimonials --- */}
-      <section className="py-24 px-6 bg-zinc-950">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-16">
-            <h2 className="text-4xl font-bold mb-4">Real Reviews from Indian Creators</h2>
-            <p className="text-gray-400 mb-6">Authentic success stories from citizens across India who mastered the system.</p>
-            <div className="flex items-center justify-center gap-1 text-yellow-500">
-              {[1, 2, 3, 4, 5].map(i => <Star key={i} className="w-5 h-5 fill-current" />)}
-              <span className="ml-2 text-white font-bold">4.9/5 Rating</span>
-            </div>
-          </div>
-          <div className="max-w-2xl mx-auto h-[300px] relative">
-            <AnimatePresence mode="wait">
-              {testimonials.length > 0 && (
-                <motion.div 
-                  key={testimonialIndex}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -20 }}
-                  transition={{ duration: 0.5 }}
-                  className="absolute inset-0 p-8 rounded-3xl bg-white/5 border border-white/10 flex flex-col items-center text-center justify-center"
-                >
-                  <div className="flex items-center gap-4 mb-6">
-                    <img src={testimonials[testimonialIndex].avatar} alt={testimonials[testimonialIndex].name} className="w-16 h-16 rounded-full border-2 border-purple-500" referrerPolicy="no-referrer" />
-                    <div className="text-left">
-                      <div className="flex items-center gap-1">
-                        <p className="font-bold text-xl">{testimonials[testimonialIndex].name}</p>
-                        <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                      </div>
-                      <p className="text-xs text-gray-500 uppercase tracking-wider">{testimonials[testimonialIndex].role}</p>
-                    </div>
-                  </div>
-                  <div className="flex gap-1 mb-6 text-yellow-500">
-                    {[1, 2, 3, 4, 5].map(i => <Star key={i} className="w-4 h-4 fill-current" />)}
-                  </div>
-                  <p className="text-gray-300 italic text-lg md:text-xl leading-relaxed">"{testimonials[testimonialIndex].content}"</p>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        </div>
-      </section>
+
 
       {/* --- FAQ Section --- */}
       <section id="faq" className="py-24 px-6 max-w-3xl mx-auto">
@@ -1430,7 +1000,7 @@ export default function App() {
           <div className="flex items-center gap-6">
             <span>Secure Payment via Razorpay</span>
             <span>Instant Access</span>
-            <span>24/7 AI Support</span>
+            <span>Help Center Support</span>
           </div>
         </div>
       </footer>
